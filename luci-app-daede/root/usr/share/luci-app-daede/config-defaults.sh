@@ -1,4 +1,8 @@
 #!/bin/sh
+# [INPUT]: installed package defaults and existing UCI settings.
+# [OUTPUT]: missing default values without overwriting user settings.
+# [POS]: Package initialization and reset operations reuse these defaults.
+# [PROTOCOL]: Update this header on change, then check AGENTS.md
 # Shared installation/reset defaults. Optional directory is an isolated UCI tree.
 set -eu
 if [ "$#" -gt 0 ]; then
@@ -39,7 +43,7 @@ if ! uci -q get daede.config.edition >/dev/null 2>&1; then
 	uci -q set daede.config.edition='VIP'
 fi
 if ! uci -q get daede.config.upstream_base >/dev/null 2>&1; then
-	uci -q set daede.config.upstream_base='1.15-r16'
+	uci -q set daede.config.upstream_base='1.16.2-r1'
 fi
 uci -q commit dae
 uci -q commit daede

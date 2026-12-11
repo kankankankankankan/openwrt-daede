@@ -21,11 +21,12 @@ class WorkflowGates(unittest.TestCase):
     def test_upstream_sync_workflow_is_path_scoped_and_direct(self):
         source = (ROOT / '.github/workflows/upstream-sync.yml').read_text()
         self.assertIn("UPSTREAM_REPOSITORY: kenzok8/openwrt-daede", source)
-        self.assertIn('SYNC_PATHS: "dae daed vmlinux-btf ci/patches/dae-core"', source)
+        self.assertIn('SYNC_PATHS: "dae daed vmlinux-btf ci/pins.env ci/patches/dae-core"', source)
         self.assertIn('git checkout "${{ steps.upstream.outputs.upstream_sha }}" -- $SYNC_PATHS', source)
         self.assertIn('luci-app-daede and local CI files stay intact', source)
         self.assertIn('git push origin HEAD:main', source)
         self.assertIn('node --test tests/*.test.cjs', source)
+        self.assertIn("git diff --cached --check -- . ':!*.patch'", source)
         self.assertIn("pull_request:", (ROOT / '.github/workflows/upstream-sync-check.yml').read_text())
 
     def release_gate(self, outcome, missing=None):

@@ -44,6 +44,19 @@ config_list_foreach() { :; }
             result = subprocess.run(['sh', str(runner), 'generate'], env=env, capture_output=True, text=True)
             return result, active.read_text()
 
+    def test_cloud_mode_blocks_all_local_writers(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            functions = root/'functions.sh'
+            functions.write_text('uci() { printf cloud; }\n')
+            runner = root/'generator.sh'
+            runner.write_text(SOURCE.replace('. /lib/functions.sh', f'. "{functions}"'))
+            for action in ['generate', 'import', 'write-sub', 'delete-sub']:
+                with self.subTest(action=action):
+                    result = subprocess.run(['sh', str(runner), action, 'sample'], capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('当前使用云端配置', result.stderr)
+
     def test_missing_interface_preserves_config(self):
         result, active = self.run_case('missing0')
         self.assertNotEqual(result.returncode, 0)

@@ -14,7 +14,7 @@ concurrency:
 
 env:
   UPSTREAM_REPOSITORY: kenzok8/openwrt-daede
-  SYNC_PATHS: "dae daed vmlinux-btf ci/patches/dae-core"
+  SYNC_PATHS: "dae daed vmlinux-btf ci/pins.env ci/patches/dae-core"
 
 jobs:
   sync:
@@ -68,7 +68,7 @@ jobs:
         if: steps.upstream.outputs.changed == 'true'
         run: |
           set -euo pipefail
-          git diff --check
+          git diff --cached --check -- . ':!*.patch'
           for package in dae daed; do
             if grep -q 'DAE_CORE_PATCH_DIR' "$package/Makefile"; then
               test -s ci/patches/dae-core/0001-keep-protocol-wrappers-in-tcp-relay.patch

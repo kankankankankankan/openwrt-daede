@@ -1,4 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * [INPUT]: backend log paths and filesystem RPC.
+ * [OUTPUT]: the filterable log view and clear feedback.
+ * [POS]: Log filtering stays in the browser while ACLs authorize file access.
+ * [PROTOCOL]: Update this header on change, then check AGENTS.md
+ */
 
 'use strict';
 'require fs';
@@ -21,13 +27,13 @@ function execChecked(command, args) {
 const CSS = [
 	'.dd-log-wrap{padding:4px 0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif}',
 	'.dd-log-card{border:1px solid rgba(0,0,0,.06);border-radius:10px;padding:10px 14px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,.03);background:rgba(255,255,255,.02)}',
-	'.dd-log-card-title{font-size:11px;font-weight:600;opacity:.55;margin:0 0 8px;letter-spacing:.3px;text-transform:uppercase}',
+	'.dd-log-card-title{font-size:11px;font-weight:600;opacity:.62;margin:0 0 8px !important;padding:0 !important;letter-spacing:.3px;text-transform:uppercase;color:inherit !important;background:transparent !important;background-color:transparent !important;line-height:1.4 !important}',
 	'.dd-log-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 0 8px;margin-bottom:8px;border-bottom:1px dashed rgba(128,128,128,.2)}',
 	'.dd-log-toolbar label{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;cursor:pointer;margin:0;opacity:.85}',
 	/* Argon shifts label>checkbox down by top:.4rem; reset so flex centers it with the text */
 	'.dd-log-toolbar input[type="checkbox"]{position:static;top:auto;right:auto;margin:0}',
-	'.dd-log-toolbar input[type="text"]{font-size:11.5px;padding:4px 8px;border-radius:5px;border:1px solid rgba(128,128,128,.28);background:transparent;color:inherit;min-width:160px}',
-	'.dd-log-toolbar .dd-log-btn{font-size:11.5px;line-height:1.4;min-height:0;height:auto;padding:4px 12px;border-radius:5px;border:1px solid rgba(128,128,128,.28);background:transparent;color:inherit;cursor:pointer}',
+	'.dd-log-toolbar input[type="text"]{font-size:11.5px !important;height:28px !important;min-height:28px !important;padding:0 8px !important;border-radius:5px;border:1px solid rgba(128,128,128,.28);background:transparent;color:inherit;min-width:160px}',
+	'.dd-log-toolbar .dd-log-btn{font-size:11.5px !important;line-height:1 !important;min-height:28px !important;height:28px !important;padding:0 11px !important;border-radius:5px !important;border:1px solid rgba(128,128,128,.28) !important;background:transparent !important;color:inherit !important;cursor:pointer;box-shadow:none !important}',
 	'.dd-log-toolbar .dd-log-btn:hover{background:rgba(128,128,128,.1)}',
 	'.dd-log-toolbar .dd-log-stop{color:#d9534f;border-color:rgba(217,83,79,.45)}',
 	'.dd-log-toolbar .dd-log-meta{margin-left:auto;font-size:10.5px;opacity:.55;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}',
@@ -75,13 +81,26 @@ function matchesFilter(line, filter) {
 	if (!filter)
 		return true;
 
-	if (filter === 'trace' || filter === 'debug' || filter === 'info' || filter === 'warn' || filter === 'error')
+	if (['trace', 'debug', 'info', 'warn', 'error'].indexOf(filter) >= 0)
 		return detectLevel(line) === 'dd-' + filter;
 
 	if (filter === 'node_status')
 		return /\balive\b/i.test(line)
 			|| /\bgroup\b.*\bselects dialer\b/i.test(line)
 			|| /\bgroup\s+'[^']+'\s+\[[^\]]+\]:/i.test(line);
+
+	if (filter === 'warn_error') {
+		const lv = detectLevel(line);
+		return lv === 'dd-warn' || lv === 'dd-error';
+	}
+
+	if (filter === 'debug_trace') {
+		const lv = detectLevel(line);
+		return lv === 'dd-debug' || lv === 'dd-trace';
+	}
+
+	if (filter === 'info')
+		return detectLevel(line) === 'dd-info';
 
 	if (filter === 'proxy_traffic')
 		return line.indexOf('<->') !== -1;
@@ -229,16 +248,31 @@ return view.extend({
 		});
 		syncControls();
 
+		const optDebugTrace = E('option', { 'value': 'debug_trace', 'style': 'display:none' }, _('Debug / Trace'));
+		const optTraffic = E('option', { 'value': 'proxy_traffic', 'style': 'display:none' }, _('Proxy Traffic'));
 		const selFilter = E('select', { 'class': 'dd-log-btn' }, [
 			E('option', { 'value': '' }, _('All')),
-			E('option', { 'value': 'trace' }, 'TRACE'),
-			E('option', { 'value': 'debug' }, 'DEBUG'),
-			E('option', { 'value': 'info' }, 'INFO'),
+			E('option', { 'value': 'warn_error' }, _('Warn & Error')),
 			E('option', { 'value': 'warn' }, 'WARN'),
 			E('option', { 'value': 'error' }, 'ERROR'),
 			E('option', { 'value': 'node_status' }, _('Node Status')),
-			E('option', { 'value': 'proxy_traffic' }, _('Proxy Traffic'))
+			E('option', { 'value': 'info' }, 'INFO'),
+			E('option', { 'value': 'debug' }, 'DEBUG'),
+			E('option', { 'value': 'trace' }, 'TRACE'),
+			optDebugTrace,
+			optTraffic
 		]);
+		const syncFilterOptions = function() {
+			const hasDT = Array.prototype.some.call(pane.querySelectorAll('.dd-line'), function(el) {
+				const lv = detectLevel(el._rawLine);
+				return lv === 'dd-debug' || lv === 'dd-trace';
+			});
+			const hasTr = Array.prototype.some.call(pane.querySelectorAll('.dd-line'), function(el) {
+				return (el._rawLine || '').indexOf('<->') !== -1;
+			});
+			optDebugTrace.style.display = hasDT ? '' : 'none';
+			optTraffic.style.display = hasTr ? '' : 'none';
+		};
 		selFilter.addEventListener('change', function() {
 			state.filter = selFilter.value;
 			applyFilter();
@@ -263,14 +297,21 @@ return view.extend({
 			URL.revokeObjectURL(url);
 		});
 
-		const btnTruncate = E('button', { 'class': 'dd-log-btn' }, _('Clear File'));
+		const btnTruncate = E('button', { 'type': 'button', 'class': 'dd-log-btn' }, _('Clear File'));
 		btnTruncate.addEventListener('click', function() {
 			if (!confirm(_('Truncate %s log on the router? This cannot be undone.').format(ctx.name)))
 				return;
+			btnTruncate.disabled = true;
 			fs.write(LOG_PATH, '').then(function() {
+				// 旧行已不属于新文件，先清屏；lastSize 置 -1 让下一轮强制全量重读
+				while (pane.firstChild) pane.removeChild(pane.firstChild);
 				state.lastContent = '';
-				state.lastSize = 0;
-			}).catch(function() {});
+				state.lastSize = -1;
+				meta.textContent = '0 bytes · live';
+				ui.addNotification(null, E('p', {}, _('Log file cleared.')), 'info');
+			}).catch(function(e) {
+				ui.addNotification(null, E('p', {}, _('Failed to clear log: %s').format(e.message || e)), 'danger');
+			}).finally(function() { btnTruncate.disabled = false; });
 		});
 
 		let btnStop = null;
@@ -324,6 +365,7 @@ return view.extend({
 			if (overflow > 0) {
 				for (let i = 0; i < overflow; i++) pane.removeChild(pane.firstChild);
 			}
+			syncFilterOptions();
 		}
 
 		function renderEmpty(msg) {
@@ -347,7 +389,9 @@ return view.extend({
 				const rotated = size < state.lastSize;
 				return fs.read_direct(LOG_PATH, 'text').then(function(content) {
 					if (state.paused) return;
-					content = content || '';
+					/* daed 用 lumberjack 写日志（非 O_APPEND），外部截断后仍按旧偏移写，
+					   文件头会填满 NUL 空洞，读出来直接丢掉 */
+					content = (content || '').replace(/\0+/g, '');
 					let delta;
 					if (rotated || state.lastContent === '') {
 						// full replace

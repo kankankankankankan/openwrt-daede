@@ -10,7 +10,7 @@ async function setup(initial) {
   function E(tag, attrs = {}, children = []) {
     const classes = new Set((attrs.class || '').split(' '));
     const node = {
-      tag, attrs, children: [], listeners: {},
+      tag, attrs, children: [], listeners: {}, style: {},
       classList: { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c) },
       get textContent() { return this.children.map(c => typeof c === 'string' ? c : c.textContent).join(''); },
       set textContent(s) { this.children = [s]; },

@@ -13,7 +13,7 @@ test('installed upstream version is preserved without a candidate', async () => 
 });
 test('only direct presets remain, custom URLs remain editable', () => {
   const api = load('');
-  assert.deepEqual(Object.keys(api.GEO_PRESETS), ['loyalsoldier', 'v2fly']);
+  assert.deepEqual(Object.keys(api.GEO_PRESETS), ['loyalsoldier', 'metacubex', 'v2fly']);
   assert.equal(api.currentPreset('', ''), 'loyalsoldier');
   assert.equal(api.currentPreset('https://example.test/ip', 'https://example.test/site'), 'custom');
 });

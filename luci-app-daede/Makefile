@@ -5,8 +5,8 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-daede
-PKG_VERSION:=1.15
-PKG_RELEASE:=105
+PKG_VERSION:=1.16.2
+PKG_RELEASE:=106
 PKG_MAINTAINER:=kenzok8
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)
 
@@ -33,7 +33,7 @@ define Package/$(PKG_NAME)
 	CATEGORY:=LuCI
 	SUBMENU:=3. Applications
 	TITLE:=LuCI app for daede dashboard
-	DEPENDS:=+luci-base +flock +curl +ca-bundle +PACKAGE_$(PKG_NAME)_dae:dae +PACKAGE_$(PKG_NAME)_daed:daed
+	DEPENDS:=+luci-base +flock +curl +ca-bundle +ucode-mod-socket +PACKAGE_$(PKG_NAME)_dae:dae +PACKAGE_$(PKG_NAME)_daed:daed
 	PKGARCH:=all
 endef
 
@@ -77,6 +77,8 @@ define Package/$(PKG_NAME)/install
 	$(INSTALL_BIN) ./root/usr/share/luci-app-daede/member-sync.sh $(1)/usr/share/luci-app-daede/member-sync.sh
 	$(INSTALL_BIN) ./root/usr/share/luci-app-daede/member-sync-cron.sh $(1)/usr/share/luci-app-daede/member-sync-cron.sh
 	$(INSTALL_BIN) ./root/usr/share/luci-app-daede/proxy-check.sh $(1)/usr/share/luci-app-daede/proxy-check.sh
+	$(INSTALL_BIN) ./root/usr/share/luci-app-daede/node-speedtest.sh $(1)/usr/share/luci-app-daede/node-speedtest.sh
+	$(INSTALL_BIN) ./root/usr/share/luci-app-daede/sys-health.sh $(1)/usr/share/luci-app-daede/sys-health.sh
 	$(INSTALL_BIN) ./root/usr/share/luci-app-daede/fetch-clash-yaml.sh $(1)/usr/share/luci-app-daede/fetch-clash-yaml.sh
 	$(INSTALL_BIN) ./root/usr/share/luci-app-daede/config-backup.sh $(1)/usr/share/luci-app-daede/config-backup.sh
 	$(INSTALL_BIN) ./root/usr/share/luci-app-daede/snapshot-file.sh $(1)/usr/share/luci-app-daede/snapshot-file.sh
